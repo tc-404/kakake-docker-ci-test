@@ -1,6 +1,8 @@
 services:
   kakake:
-    image: ${KAKAKE_IMAGE:-ghcr.io/tc-404/kakake:latest}
+    # 默认本地构建并打 kakake:local 标签；要用 GHCR 已发布镜像可设
+    # KAKAKE_IMAGE=ghcr.io/tc-404/kakake:latest（或直接 docker run）
+    image: ${KAKAKE_IMAGE:-kakake:local}
     build:
       context: .
       args:

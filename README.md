@@ -34,6 +34,34 @@ Windows 可直接双击 `start.bat`；`start.bat force` 强制重建 Web 控制�
 
 启动后打开 `http://127.0.0.1:8787`，登录密钥在 `data/auth-key.json`。
 
+### Docker 部署（GHCR）
+
+每次推送 `main` / `v*` tag 时，[`docker.yml`](./.github/workflows/docker.yml) 会构建服务端镜像并推送到 GitHub Container Registry（`ghcr.io/tc-404/kakake`），随后自动冒烟验证 Node 版本、内置 sharp 与 Web 端口。镜像内置 Node 24 与 sharp，首次启动会自动创建数据目录。
+
+```bash
+# 直接拉取并自动发布端口（宿主机 8787 → 容器 8787）
+docker run -d --name kakake --restart unless-stopped \
+  -p 8787:8787 \
+  -v kakake-data:/app/data \
+  -v kakake-plugins:/app/plugins \
+  -v kakake-plugins-two:/app/plugins_two \
+  -v kakake-config:/app/config \
+  -v kakake-log:/app/log \
+  ghcr.io/tc-404/kakake:latest
+```
+
+或者用仓库根目录的 [`docker-compose.yml`](./docker-compose.yml)（自动构建 + 自动映射端口）：
+
+```bash
+docker compose up -d --build
+# 换宿主机端口（默认 8787）：
+KAKAKE_HOST_PORT=9000 docker compose up -d
+```
+
+- 配置与数据都在挂载卷里：`/app/data`（含 `config.json`、`auth-key.json`、`runtime-deps`）、`/app/plugins`、`/app/plugins_two`、`/app/config`、`/app/log`。
+- 容器内默认监听 `0.0.0.0:8787`；若在控制台修改了容器内端口，compose 的端口映射需同步调整（`KAKAKE_HOST_PORT` 只改宿主机侧端口）。
+- 镜像标签：`latest`（main 最新）、分支名、`v*` 的 semver、`sha-<短哈希>`。
+
 ### Linux 命令行安装
 
 ```bash
