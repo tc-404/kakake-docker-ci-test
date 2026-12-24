@@ -210,3 +210,43 @@ kakake_web_built && echo BUILT2 || echo MISSING2
     )
     assert proc.returncode == 0, proc.stderr
     assert "BUILT" in proc.stdout and "MISSING2" in proc.stdout
+
+
+def test_migrate_data_skips_same_bind_and_copies_other_mounts() -> None:
+    src = extract_function("kakake_docker_migrate_data_to_host")
+    proc = run(
+        """
+set -uo pipefail
+KAKAKE_HOME="$(mktemp -d)"
+LOG="$(mktemp)"
+trap 'rm -rf "$KAKAKE_HOME" "$LOG"' EXIT
+info() { :; }
+error() { echo "ERR:$*" >&2; }
+docker() {
+  if [[ "$1" == "inspect" ]]; then
+    printf '/app/data|bind|%s|%s\\n' "" "$KAKAKE_HOME/data"
+    printf '/app/plugins|volume|legacy-plugins|/var/lib/docker/volumes/legacy-plugins/_data\\n'
+    return 0
+  fi
+  if [[ "$1" == "cp" ]]; then
+    printf '%s\\n' "$2" >> "$LOG"
+    return 0
+  fi
+  return 1
+}
+"""
+        + "\n"
+        + src
+        + """
+kakake_docker_migrate_data_to_host "kakake-legacy"
+echo "---"
+cat "$LOG"
+"""
+    )
+    assert proc.returncode == 0, proc.stderr
+    copied = proc.stdout.split("---", 1)[1].strip().splitlines()
+    assert not any(line.startswith("kakake-legacy:/app/data/.") for line in copied), copied
+    assert "kakake-legacy:/app/plugins/." in copied, copied
+    assert any(line.endswith("/plugins_two/.") for line in copied), copied
+    assert any(line.endswith("/config/.") for line in copied), copied
+    assert any(line.endswith("/log/.") for line in copied), copied

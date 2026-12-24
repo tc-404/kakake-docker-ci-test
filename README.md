@@ -61,6 +61,7 @@ KAKAKE_HOST_PORT=9000 docker compose up -d
 - 配置与数据都在挂载卷里：`/app/data`（含 `config.json`、`auth-key.json`、`runtime-deps`）、`/app/plugins`、`/app/plugins_two`、`/app/config`、`/app/log`。
 - 容器内默认监听 `0.0.0.0:8787`；若在控制台修改了容器内端口，compose 的端口映射需同步调整（`KAKAKE_HOST_PORT` 只改宿主机侧端口）。
 - 镜像标签：`latest`（main 最新）、分支名、`v*` 的 semver、`sha-<短哈希>`。
+- 数据存储：代码与 Node 依赖在镜像里，属于一次性容器层；`data/`、`plugins/`、`plugins_two/`、`config/`、`log/` 才保存业务数据。用上面的 `docker run` 或 compose 时它们在 Docker 命名卷里（`kakake-data` 等，实际在宿主 Docker 数据目录），删除/重建容器、升级镜像不会丢，只有 `docker compose down -v`、`docker volume rm`、`docker system prune --volumes` 这类显式删卷操作才会清掉。换成不同名字的卷或把挂载改到别的目录等于换了数据源，旧数据还留在原卷里但新容器看不到。
 
 ### Linux 命令行安装
 
@@ -94,6 +95,8 @@ curl -fsSL -o mk.sh https://raw.githubusercontent.com/tc-404/kakake/main/mk && s
 进菜单后选咔咔珂相关条目，按提示安装和启动即可。
 
 咔咔珂菜单 `[2] 安装咔咔珂` 里除了源码版、便携版，还提供 `[3] Docker 版`：自动拉取 `ghcr.io/tc-404/kakake:latest`，以 bind mount 方式挂载安装目录下的 `data/`、`plugins/`、`plugins_two/`、`config/`、`log/`，自动放行并映射端口，启动后直接显示登录密钥；之后的启动 / 停止 / 重启 / 状态 / 登录信息 / 卸载都由 mk 的咔咔珂菜单统一管理。镜像名和容器名可用 `KAKAKE_DOCKER_IMAGE`、`KAKAKE_DOCKER_NAME` 覆盖。
+
+mk 的 Docker 版数据存在宿主 `KAKAKE_HOME`（默认 `/root/kakake`）的上述五个目录里：再次选择 Docker 版重装/升级会用新镜像重建容器并沿用这些目录，数据保留；如果现有容器是手工 `docker run` / compose 的命名卷或挂在别的目录，mk 会先用 `docker cp` 把旧容器数据复制到 `KAKAKE_HOME` 再换新容器（旧卷作为备份保留）。卸载默认只删容器、保留数据目录，要清数据需要第二个确认。
 
 `kakake` 菜单里的「服务管理 / 开机自启」是给**没装** mk 的环境用的独立方案。两套自启不要同时开，否则会重复拉起进程。
 

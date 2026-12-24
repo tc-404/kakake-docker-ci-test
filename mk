@@ -8600,6 +8600,60 @@ kakake_docker_image_of() {
     docker inspect -f '{{.Config.Image}}' "$KAKAKE_DOCKER_NAME" 2>/dev/null
 }
 
+# 把旧咔咔珂容器里的数据迁移到宿主 KAKAKE_HOME 目录（Docker 版升级 / 接管手工容器时用）。
+# - 旧容器用命名卷或别处 bind mount：用 docker cp 把 /app/{data,plugins,plugins_two,config,log}
+#   的内容复制到宿主同名目录，旧卷原样保留作备份；
+# - 旧容器已经 bind mount 到当前 KAKAKE_HOME 的目录：数据本来就在宿主目录，跳过不复制。
+# 只读取旧容器，不删除旧卷；调用方在迁移成功后才 docker rm 旧容器。
+kakake_docker_migrate_data_to_host() {
+    local name="$1"
+    local pair dest target md mtype mname msource
+    local src_type="" src_path="" cp_out=""
+    local mounts=""
+
+    mounts="$(docker inspect -f '{{range .Mounts}}{{.Destination}}|{{.Type}}|{{.Name}}|{{.Source}}{{println}}{{end}}' "$name" 2>/dev/null || true)"
+    for pair in \
+        "/app/data:${KAKAKE_HOME}/data" \
+        "/app/plugins:${KAKAKE_HOME}/plugins" \
+        "/app/plugins_two:${KAKAKE_HOME}/plugins_two" \
+        "/app/config:${KAKAKE_HOME}/config" \
+        "/app/log:${KAKAKE_HOME}/log"
+    do
+        dest="${pair%%:*}"
+        target="${pair#*:}"
+        mkdir -p "$target" || {
+            error "创建目录失败: ${target}"
+            return 1
+        }
+
+        src_type=""
+        src_path=""
+        while IFS='|' read -r md mtype mname msource; do
+            if [[ "$md" == "$dest" ]]; then
+                src_type="$mtype"
+                src_path="$msource"
+                break
+            fi
+        done <<< "$mounts"
+
+        # 已经挂到目标宿主目录：数据本来就在里面，不能自己覆盖自己
+        if [[ "$src_type" == "bind" && "$src_path" == "$target" ]]; then
+            continue
+        fi
+
+        info "迁移旧容器数据: ${name}:${dest} → ${target} 喵"
+        if ! cp_out="$(docker cp "$name:${dest}/." "$target/" 2>&1)"; then
+            if printf '%s' "$cp_out" | grep -qiE 'No such file|Could not find|not exist'; then
+                # 旧容器没有这个目录（比如老镜像没建 config/），跳过
+                continue
+            fi
+            error "迁移 ${dest} 失败: ${cp_out}"
+            return 1
+        fi
+    done
+    return 0
+}
+
 # 创建并启动容器：$1=数据根目录 $2=镜像 $3=容器名 $4=端口
 # 端口两头保持一致：config.json 是共享挂载的，容器内就监听同一个 port。
 kakake_docker_run_container() {
@@ -10809,12 +10863,12 @@ kakake_docker_stop() {
 
 kakake_do_uninstall_docker() {
     title "卸载咔咔珂 (Docker 版)"
-    local confirm="" admin_port=""
+    local confirm="" purge="" admin_port=""
     admin_port="$(kakake_get_admin_port)"
-    echo "  将删除容器 ${KAKAKE_DOCKER_NAME} 及数据目录 ${KAKAKE_HOME}"
-    echo "  （data/、plugins/ 等会一起删除；镜像保留，需要时 docker rmi 清理）"
+    echo "  将删除容器 ${KAKAKE_DOCKER_NAME}（镜像保留）"
+    echo "  数据目录 ${KAKAKE_HOME} 默认保留，data/、plugins/ 等不会丢"
     echo
-    read -r -p "确认彻底卸载咔咔珂 Docker 版? [y/N]: " confirm
+    read -r -p "确认卸载咔咔珂 Docker 版容器? [y/N]: " confirm
     [[ "$confirm" =~ ^[Yy]$ ]] || {
         info "已取消卸载 喵"
         return 0
@@ -10822,18 +10876,26 @@ kakake_do_uninstall_docker() {
     if kakake_docker_engine_installed && kakake_docker_exists; then
         docker rm -f "$KAKAKE_DOCKER_NAME" >/dev/null 2>&1 || true
     fi
-    rm -rf "$KAKAKE_HOME"
+    if [[ -d "$KAKAKE_HOME" ]]; then
+        read -r -p "是否同时删除数据目录 ${KAKAKE_HOME}（data/plugins 等）? [y/N]: " purge || purge=""
+        if [[ "$purge" =~ ^[Yy]$ ]]; then
+            rm -rf "$KAKAKE_HOME"
+            info "数据目录已删除 喵"
+        else
+            info "数据目录已保留: ${KAKAKE_HOME}（重新安装 Docker 版会自动复用） 喵"
+        fi
+    fi
     rm -f "$KAKAKE_LOG" "$KAKAKE_PID_FILE" "$KAKAKE_INSTALL_LOG" "$KAKAKE_INIT_KEY_FILE" 2>/dev/null || true
     if ! kakake_port_listening "$admin_port"; then
         napcat_firewall_close_port "$admin_port" || true
     fi
-    info "咔咔珂 Docker 容器已删除，数据目录已清理 喵"
+    info "咔咔珂 Docker 容器已删除 喵"
 }
 
 kakake_do_install_docker() {
     require_root || return 1
     local image="$KAKAKE_DOCKER_IMAGE" name="$KAKAKE_DOCKER_NAME"
-    local port="" reinstall="" i=0
+    local port="" reinstall="" i=0 had_docker=0
 
     title "安装咔咔珂（Docker 版）"
     if mk_is_termux; then
@@ -10855,6 +10917,9 @@ kakake_do_install_docker() {
     echo "  镜像内置 Node 24 + sharp；自动挂载 data/plugins/plugins_two/config/log 并发布端口"
     echo
 
+    if kakake_is_docker; then
+        had_docker=1
+    fi
     if kakake_is_installed; then
         warn "小MK发现咔咔珂已装好 ($(kakake_edition_label)) 喵"
         info "安装 Docker 版会先停掉旧版本，data/ 与 plugins/ 保留 喵"
@@ -10870,6 +10935,14 @@ kakake_do_install_docker() {
     mkdir -p "$KAKAKE_HOME/data" "$KAKAKE_HOME/plugins" "$KAKAKE_HOME/plugins_two" \
         "$KAKAKE_HOME/config" "$KAKAKE_HOME/log" "$LOG_DIR" \
         || { error "创建数据目录失败: ${KAKAKE_HOME}"; return 1; }
+    # 已存在 Docker 版：先把旧容器里的数据（命名卷 / 其它 bind mount / 容器层）
+    # 复制到宿主数据目录，再重建容器；旧容器和旧卷在复制失败时都保留。
+    if [[ "$had_docker" -eq 1 ]] && kakake_docker_exists; then
+        if ! kakake_docker_migrate_data_to_host "$name"; then
+            error "迁移旧容器数据失败，已中止安装（旧容器保留，数据未动） 喵"
+            return 1
+        fi
+    fi
     # 容器内以 node(1000:1000) 运行，bind mount 目录需要对应属主
     chown -R 1000:1000 "$KAKAKE_HOME/data" "$KAKAKE_HOME/plugins" "$KAKAKE_HOME/plugins_two" \
         "$KAKAKE_HOME/config" "$KAKAKE_HOME/log" 2>/dev/null \
@@ -10885,6 +10958,10 @@ kakake_do_install_docker() {
     fi
 
     if kakake_docker_exists; then
+        if ! kakake_docker_is_ours; then
+            error "已有同名容器 ${name} 但不是咔咔珂的，请设置 KAKAKE_DOCKER_NAME 换个名字或先处理该容器 喵"
+            return 1
+        fi
         info "移除旧咔咔珂容器 ${name}（数据目录保留） 喵"
         docker rm -f "$name" >/dev/null 2>&1 || {
             error "删除旧容器 ${name} 失败"
