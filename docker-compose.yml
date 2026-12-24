@@ -8,7 +8,7 @@ services:
       args:
         NODE_IMAGE: node:24-bookworm-slim
         SHARP_RANGE: ^0.35.5
-    container_name: kakake
+    # 不写死 container_name，避免与 docker run --name kakake 或其它 compose 项目冲突
     restart: unless-stopped
     # 自动发布 Web 控制台端口：宿主机 KAKAKE_HOST_PORT（默认 8787）→ 容器 8787
     ports:
