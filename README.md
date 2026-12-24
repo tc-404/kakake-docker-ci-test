@@ -93,6 +93,8 @@ curl -fsSL -o mk.sh https://raw.githubusercontent.com/tc-404/kakake/main/mk && s
 
 进菜单后选咔咔珂相关条目，按提示安装和启动即可。
 
+咔咔珂菜单 `[2] 安装咔咔珂` 里除了源码版、便携版，还提供 `[3] Docker 版`：自动拉取 `ghcr.io/tc-404/kakake:latest`，以 bind mount 方式挂载安装目录下的 `data/`、`plugins/`、`plugins_two/`、`config/`、`log/`，自动放行并映射端口，启动后直接显示登录密钥；之后的启动 / 停止 / 重启 / 状态 / 登录信息 / 卸载都由 mk 的咔咔珂菜单统一管理。镜像名和容器名可用 `KAKAKE_DOCKER_IMAGE`、`KAKAKE_DOCKER_NAME` 覆盖。
+
 `kakake` 菜单里的「服务管理 / 开机自启」是给**没装** mk 的环境用的独立方案。两套自启不要同时开，否则会重复拉起进程。
 
 `kakake` 的「开机自启」只管理咔咔珂自己的 `kakake.service`（Linux）或 Termux:Boot 脚本，源码版和便携版都适用，不影响 mk 或 NapCat 的自启；关闭自启时会同时停止当前服务。

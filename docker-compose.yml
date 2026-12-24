@@ -24,7 +24,7 @@ services:
       - kakake-config:/app/config
       - kakake-log:/app/log
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/').then(r=>process.exit(r.ok||r.status<500?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "let p=8787; try{p=require('/app/data/config.json').port||8787}catch{} fetch('http://127.0.0.1:'+p+'/').then(r=>process.exit(r.ok||r.status<500?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       start_period: 30s

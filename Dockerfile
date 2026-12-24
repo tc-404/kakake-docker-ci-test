@@ -74,7 +74,8 @@ EXPOSE 8787
 # 运行时数据落在挂载卷里：data（含 config.json、runtime-deps）、plugins、plugins_two、config、log
 VOLUME ["/app/data", "/app/plugins", "/app/plugins_two", "/app/config", "/app/log"]
 
+# 端口以 data/config.json 为准（默认 8787），用户改端口后健康检查也跟着走
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:8787/').then(r=>process.exit(r.ok||r.status<500?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "let p=8787; try{p=require('/app/data/config.json').port||8787}catch{} fetch('http://127.0.0.1:'+p+'/').then(r=>process.exit(r.ok||r.status<500?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["/usr/local/bin/kakake-entrypoint.sh"]
