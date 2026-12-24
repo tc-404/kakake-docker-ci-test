@@ -775,6 +775,13 @@ async function bootstrap() {
         value: dim('已生成，请在启动它的窗口里查看'),
       });
       rootLogger.info('登录密钥: ***（初始密钥已交给启动器，不写本日志）');
+    } else if (initialPasswordFromEnv && !legacyToken) {
+      // 用户已经通过环境变量指定了初始密码，不把明文再回显到容器日志/终端里
+      rows.push({
+        label: '登录密钥（初始）',
+        value: dim('已按 KAKAKE_INITIAL_PASSWORD 设置'),
+      });
+      rootLogger.info('登录密钥: ***（已按 KAKAKE_INITIAL_PASSWORD 设置，不写本日志）');
     } else {
       rows.push({
         label: '登录密钥（初始）',
