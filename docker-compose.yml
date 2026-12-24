@@ -1,0 +1,36 @@
+services:
+  kakake:
+    image: ${KAKAKE_IMAGE:-ghcr.io/tc-404/kakake:latest}
+    build:
+      context: .
+      args:
+        NODE_IMAGE: node:24-bookworm-slim
+        SHARP_RANGE: ^0.35.5
+    container_name: kakake
+    restart: unless-stopped
+    # 自动发布 Web 控制台端口：宿主机 KAKAKE_HOST_PORT（默认 8787）→ 容器 8787
+    ports:
+      - "${KAKAKE_HOST_PORT:-8787}:8787"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      # 容器内数据根目录；以下卷都挂载在 /app 下的持久化目录
+      KAKAKE_DATA_ROOT: /app
+    volumes:
+      - kakake-data:/app/data
+      - kakake-plugins:/app/plugins
+      - kakake-plugins-two:/app/plugins_two
+      - kakake-config:/app/config
+      - kakake-log:/app/log
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/').then(r=>process.exit(r.ok||r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  kakake-data:
+  kakake-plugins:
+  kakake-plugins-two:
+  kakake-config:
+  kakake-log:

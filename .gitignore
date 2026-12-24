@@ -1,0 +1,56 @@
+packages/
+
+src/**/node_modules/
+src/**/.next/
+
+node_modules/
+data/runtime-deps/
+dist/
+*.log
+.DS_Store
+*.tsbuildinfo
+.build-lock/
+.exe-deps-key
+.env
+.env.*
+
+# 签名私钥：仅本地与 CI Secret 保存，公钥可公开（见 src/update/verify-keys.ts）
+kakake-sign.key
+
+# Android 签名配置与构建产物
+src/Android/keystore/
+src/Android/local.properties
+src/Android/build/
+src/Android/.gradle/
+src/Android/.cxx/
+src/Android/.kotlin/
+# 构建时自动生成
+src/Android/src/main/assets/nodejs-project/
+
+# 接口代理：上游数据的解析输入；构建产物已入库，需要时由脚本重新拉取
+src/proxy/registry/_sources/_napcat/
+src/proxy/registry/_sources/_botdocs/
+src/proxy/registry/_sources/_raw/
+
+# 运行时数据：含本地配置与凭据，首次启动自动重建
+data/
+config/
+log/
+plugins/
+plugins_two/
+
+# 本地更新记录：仅用于本地追溯，非发行内容
+更新记录/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+
+# 本地开发调试产物
+shot.png
+
+# 打包脚本：可能涉及签名配置，不入库
+打包并签名.bat
