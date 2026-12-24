@@ -17,6 +17,8 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       # 容器内数据根目录；以下卷都挂载在 /app 下的持久化目录
       KAKAKE_DATA_ROOT: /app
+      # 可选：首次启动指定初始登录密码（仅在 data/auth-key.json 尚未创建时生效；已有数据卷时会忽略）
+      KAKAKE_INITIAL_PASSWORD: ${KAKAKE_INITIAL_PASSWORD:-}
     volumes:
       - kakake-data:/app/data
       - kakake-plugins:/app/plugins

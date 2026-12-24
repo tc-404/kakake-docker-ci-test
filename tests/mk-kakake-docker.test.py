@@ -125,6 +125,28 @@ kakake_is_docker && echo BY_LABEL || echo NOT_LABEL
     assert "BY_LABEL" in proc.stdout
 
 
+def test_docker_run_container_passes_initial_password_env() -> None:
+    src = extract_function("kakake_docker_run_container")
+    proc = run(
+        """
+set -uo pipefail
+LOG="$(mktemp)"; trap 'rm -f "$LOG"' EXIT
+docker() { printf '%s\\n' "$@" >> "$LOG"; }
+"""
+        + "\n"
+        + src
+        + """
+KAKAKE_INITIAL_PASSWORD='InitPass#2026'
+kakake_docker_run_container "/srv/kakake" "ghcr.io/tc-404/kakake:latest" "kakake" 8787
+cat "$LOG"
+"""
+    )
+    assert proc.returncode == 0, proc.stderr
+    args = proc.stdout.splitlines()
+    assert "KAKAKE_INITIAL_PASSWORD=InitPass#2026" in args, args
+    assert "-e" in args
+
+
 def test_edition_priority_docker_first() -> None:
     funcs = "\n".join(
         extract_function(n) for n in ["kakake_edition", "kakake_edition_label"]

@@ -8,6 +8,7 @@ MK_ORIG_ARGS=("$@")
 
 # 2.23.13：QQ 文件下载切换到版本更全的 soloxiaoye2022/QQ-Linux，版本下限降到 3.2.19（新增 3.2.29-3.2.36 等 17 个版本）
 # 2.24.0：咔咔珂安装新增 [3] Docker 版（GHCR 镜像，内置 Node 24 + sharp），并兼容启动/停止/状态/登录信息/卸载
+# 2.24.1：咔咔珂 Docker 版支持 KAKAKE_INITIAL_PASSWORD 指定首次初始密码（已有数据卷时由服务端忽略）
 # 2.23.12：修正 NRM 后台 worker 在 set -e 下失败退出码丢失的问题，安装结果可靠写回日志
 # 2.23.11：咔咔珂 / NotRainMeow / SnowLuma 虚拟屏与桥接全部接入独立会话 + PID 归属校验，按进程组收尾
 # 2.23.10：NapCat / SnowLuma 的 QQ 实例打标记隔离，停止服务不再互相误杀；systemd unit 修正引号与停止语义
@@ -33,7 +34,7 @@ MK_ORIG_ARGS=("$@")
 # 2.20.2：主菜单按应用/环境/检测/维护分组并补齐编号宽度；支持 mk <序号> 直达子菜单
 # 2.20.1：镜像测速结果改为原地回写到列表对应行，不再在下方新开一张结果表
 # 2.20.0：新增主菜单 [14] NotRainMeow 操作（原生 zip / Docker），并让更新流程继续以本常量为准
-readonly MK_VERSION="2.24.0"
+readonly MK_VERSION="2.24.1"
 
 # ==================== 运行平台 ====================
 # Termux 里没有 root、没有 systemd，/usr/local 与 /var/log 都不可写，
@@ -8658,6 +8659,10 @@ kakake_docker_migrate_data_to_host() {
 # 端口两头保持一致：config.json 是共享挂载的，容器内就监听同一个 port。
 kakake_docker_run_container() {
     local home="$1" image="$2" name="$3" port="$4"
+    local -a extra_env=()
+    if [[ -n "${KAKAKE_INITIAL_PASSWORD:-}" ]]; then
+        extra_env=(-e "KAKAKE_INITIAL_PASSWORD=${KAKAKE_INITIAL_PASSWORD}")
+    fi
     docker run -d \
         --name "$name" \
         --restart unless-stopped \
@@ -8671,6 +8676,7 @@ kakake_docker_run_container() {
         -v "${home}/plugins_two:/app/plugins_two" \
         -v "${home}/config:/app/config" \
         -v "${home}/log:/app/log" \
+        ${extra_env[@]+"${extra_env[@]}"} \
         "$image" >/dev/null
 }
 

@@ -56,8 +56,11 @@ docker run -d --name kakake --restart unless-stopped \
 docker compose up -d --build
 # 换宿主机端口（默认 8787）：
 KAKAKE_HOST_PORT=9000 docker compose up -d
+# 首次启动指定初始登录密码（数据卷已初始化时会忽略）：
+KAKAKE_INITIAL_PASSWORD='你的初始密码' docker compose up -d
 ```
 
+- **首次初始密码环境变量：`KAKAKE_INITIAL_PASSWORD`**。用 `docker run` 时加一项 `-e KAKAKE_INITIAL_PASSWORD='你的初始密码'`（不需要自定义就省略这一项）。它只在数据卷里还没有 `data/auth-key.json`（也就是首次初始化）时作为初始登录密码生效；数据卷已存在、已经初始化过密码时，这个环境变量会被忽略并保留原密码，改它不会重置密码。密码首尾空白会被去掉，首次登录后仍按原流程设置自定义密码。忘记密码时删除 `data/auth-key.json` 后重启可重新初始化（或用 mk 菜单 `[13]` 重置）。
 - 配置与数据都在挂载卷里：`/app/data`（含 `config.json`、`auth-key.json`、`runtime-deps`）、`/app/plugins`、`/app/plugins_two`、`/app/config`、`/app/log`。
 - 容器内默认监听 `0.0.0.0:8787`；若在控制台修改了容器内端口，compose 的端口映射需同步调整（`KAKAKE_HOST_PORT` 只改宿主机侧端口）。
 - 镜像标签：`latest`（main 最新）、分支名、`v*` 的 semver、`sha-<短哈希>`。
@@ -94,7 +97,7 @@ curl -fsSL -o mk.sh https://raw.githubusercontent.com/tc-404/kakake/main/mk && s
 
 进菜单后选咔咔珂相关条目，按提示安装和启动即可。
 
-咔咔珂菜单 `[2] 安装咔咔珂` 里除了源码版、便携版，还提供 `[3] Docker 版`：自动拉取 `ghcr.io/tc-404/kakake:latest`，以 bind mount 方式挂载安装目录下的 `data/`、`plugins/`、`plugins_two/`、`config/`、`log/`，自动放行并映射端口，启动后直接显示登录密钥；之后的启动 / 停止 / 重启 / 状态 / 登录信息 / 卸载都由 mk 的咔咔珂菜单统一管理。镜像名和容器名可用 `KAKAKE_DOCKER_IMAGE`、`KAKAKE_DOCKER_NAME` 覆盖。
+咔咔珂菜单 `[2] 安装咔咔珂` 里除了源码版、便携版，还提供 `[3] Docker 版`：自动拉取 `ghcr.io/tc-404/kakake:latest`，以 bind mount 方式挂载安装目录下的 `data/`、`plugins/`、`plugins_two/`、`config/`、`log/`，自动放行并映射端口，启动后直接显示登录密钥；之后的启动 / 停止 / 重启 / 状态 / 登录信息 / 卸载都由 mk 的咔咔珂菜单统一管理。镜像名和容器名可用 `KAKAKE_DOCKER_IMAGE`、`KAKAKE_DOCKER_NAME` 覆盖。安装前 `export KAKAKE_INITIAL_PASSWORD='你的初始密码'` 可以在首次安装时指定初始登录密码；已有数据目录/已有 `data/auth-key.json` 时该变量不生效。
 
 mk 的 Docker 版数据存在宿主 `KAKAKE_HOME`（默认 `/root/kakake`）的上述五个目录里：再次选择 Docker 版重装/升级会用新镜像重建容器并沿用这些目录，数据保留；如果现有容器是手工 `docker run` / compose 的命名卷或挂在别的目录，mk 会先用 `docker cp` 把旧容器数据复制到 `KAKAKE_HOME` 再换新容器（旧卷作为备份保留）。卸载默认只删容器、保留数据目录，要清数据需要第二个确认。
 
